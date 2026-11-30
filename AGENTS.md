@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## X posting agent
+- Single-owner app: the first signed-in account claims `app_owner`; every server function calls `ensureOwner` (src/lib/agent.server.ts). Why: posts go to one X account via project secrets.
+- Posting: managed HTTP schedule `post-due-x-posts` hits /api/public/jobs/post-due every 5 min during IST window; it only posts `approved` drafts, claims rows via conditional update, skips >20 min late, pauses on X 401/402/403/429. Why: review-before-post + no double posts.
+- X auth uses OAuth 1.0a user keys in secrets X_CONSUMER_KEY/X_CONSUMER_SECRET/X_ACCESS_TOKEN/X_ACCESS_TOKEN_SECRET (src/lib/x.server.ts). Why: the built-in X connector is read-only.
+- Slot logic lives in src/lib/schedule.ts (pure, tested in src/test/schedule.test.ts).
