@@ -68,7 +68,8 @@ export const generateDay = createServerFn({ method: "POST" })
     const cutoff = Date.now() + 2 * 60_000;
     const slots = buildDaySlots(data.day, categories.length).filter((s) => s.at.getTime() > cutoff);
     if (!slots.length) return { created: 0, error: null };
-    const { writePosts } = await import("./ai.server");
+    const { writePosts, loadEngine } = await import("./ai.server");
+    const engine = await loadEngine(supabase, userId);
     const errors: string[] = [];
     const rows = (
       await Promise.all(
@@ -76,11 +77,14 @@ export const generateDay = createServerFn({ method: "POST" })
           const mine = slots.filter((s) => s.categoryIndex === ci);
           if (!mine.length) return [];
           try {
-            const posts = await writePosts({
-              category: { name: cat.name, guidance: cat.guidance, prompts: cat.prompts.map((p) => p.text) },
-              context: data.context,
-              times: mine.map((s) => istTimeLabel(s.at.toISOString())),
-            });
+            const posts = await writePosts(
+              {
+                category: { name: cat.name, guidance: cat.guidance, prompts: cat.prompts.map((p) => p.text) },
+                context: data.context,
+                times: mine.map((s) => istTimeLabel(s.at.toISOString())),
+              },
+              engine,
+            );
             return mine.flatMap((s, i) =>
               posts[i]
                 ? [{ user_id: userId, day: data.day, category_id: cat.id, category_name: cat.name, slot_at: s.at.toISOString(), text: posts[i]!.slice(0, 280) }]
@@ -112,16 +116,20 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     const cats = await loadCategories(supabase);
     const cat = cats.find((c) => c.id === draft.category_id);
     const { data: brief } = await supabase.from("daily_briefs").select("context").eq("day", draft.day).maybeSingle();
-    const { writePosts } = await import("./ai.server");
-    const [text] = await writePosts({
-      category: cat
-        ? { name: cat.name, guidance: cat.guidance, prompts: cat.prompts.map((p) => p.text) }
-        : { name: draft.category_name, guidance: "", prompts: [] },
-      context: brief?.context ?? "",
-      times: [istTimeLabel(draft.slot_at)],
-      avoid: [draft.text],
-      ...(data.instruction ? { instruction: data.instruction } : {}),
-    });
+    const { writePosts, loadEngine } = await import("./ai.server");
+    const engine = await loadEngine(supabase, userId);
+    const [text] = await writePosts(
+      {
+        category: cat
+          ? { name: cat.name, guidance: cat.guidance, prompts: cat.prompts.map((p) => p.text) }
+          : { name: draft.category_name, guidance: "", prompts: [] },
+        context: brief?.context ?? "",
+        times: [istTimeLabel(draft.slot_at)],
+        avoid: [draft.text],
+        ...(data.instruction ? { instruction: data.instruction } : {}),
+      },
+      engine,
+    );
     if (!text) throw new Error("Couldn't write a new version. Try again.");
     await supabase.from("drafts").update({ text: text.slice(0, 280), status: "draft", error: null }).eq("id", data.id);
     return { text };

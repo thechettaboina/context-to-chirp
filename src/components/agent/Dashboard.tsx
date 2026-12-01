@@ -11,6 +11,7 @@ import { istToday } from "@/lib/schedule";
 import { TodayPanel } from "./TodayPanel";
 import { ReferencesPanel } from "./ReferencesPanel";
 import { HistoryPanel } from "./HistoryPanel";
+import { EnginePanel } from "./EnginePanel";
 
 type User = { name?: string | null; email?: string | null; image?: string | null };
 
@@ -69,6 +70,7 @@ export function Dashboard({ user }: { user: User }) {
             <TabsTrigger value="today">Today's reel</TabsTrigger>
             <TabsTrigger value="references">Reference posts</TabsTrigger>
             <TabsTrigger value="history">History</TabsTrigger>
+            <TabsTrigger value="engine">AI engine</TabsTrigger>
           </TabsList>
           <TabsContent value="today">
             <TodayPanel day={day} setDay={setDay} data={dash.data} loading={dash.isLoading} />
@@ -78,6 +80,9 @@ export function Dashboard({ user }: { user: User }) {
           </TabsContent>
           <TabsContent value="history">
             <HistoryPanel />
+          </TabsContent>
+          <TabsContent value="engine">
+            <EnginePanel />
           </TabsContent>
         </Tabs>
       </main>
