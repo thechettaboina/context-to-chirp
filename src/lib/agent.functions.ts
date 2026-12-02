@@ -68,8 +68,8 @@ export const generateDay = createServerFn({ method: "POST" })
     const cutoff = Date.now() + 2 * 60_000;
     const slots = buildDaySlots(data.day, categories.length).filter((s) => s.at.getTime() > cutoff);
     if (!slots.length) return { created: 0, error: null };
-    const { writePosts, loadEngine } = await import("./ai.server");
-    const engine = await loadEngine(supabase, userId);
+    const { writePosts, loadEngine, loadMemory } = await import("./ai.server");
+    const [engine, memory] = await Promise.all([loadEngine(supabase, userId), loadMemory(supabase, userId)]);
     const errors: string[] = [];
     const rows = (
       await Promise.all(
@@ -82,6 +82,7 @@ export const generateDay = createServerFn({ method: "POST" })
                 category: { name: cat.name, guidance: cat.guidance, prompts: cat.prompts.map((p) => p.text) },
                 context: data.context,
                 times: mine.map((s) => istTimeLabel(s.at.toISOString())),
+                memory,
               },
               engine,
             );
@@ -116,8 +117,9 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     const cats = await loadCategories(supabase);
     const cat = cats.find((c) => c.id === draft.category_id);
     const { data: brief } = await supabase.from("daily_briefs").select("context").eq("day", draft.day).maybeSingle();
-    const { writePosts, loadEngine } = await import("./ai.server");
-    const engine = await loadEngine(supabase, userId);
+    const { writePosts, loadEngine, loadMemory, rememberInstruction } = await import("./ai.server");
+    if (data.instruction?.trim()) await rememberInstruction(supabase, userId, data.instruction);
+    const [engine, memory] = await Promise.all([loadEngine(supabase, userId), loadMemory(supabase, userId)]);
     const [text] = await writePosts(
       {
         category: cat
@@ -126,6 +128,7 @@ export const regenerateDraft = createServerFn({ method: "POST" })
         context: brief?.context ?? "",
         times: [istTimeLabel(draft.slot_at)],
         avoid: [draft.text],
+        memory: memory.filter((m) => m !== data.instruction?.trim()),
         ...(data.instruction ? { instruction: data.instruction } : {}),
       },
       engine,
@@ -219,5 +222,39 @@ export const deletePrompt = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await ensureOwner(context.supabase, context.userId);
     await context.supabase.from("reference_prompts").delete().eq("id", data.id);
+    return { ok: true };
+  });
+
+// Feedback memory
+export const listMemory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await ensureOwner(context.supabase, context.userId);
+    const { data } = await context.supabase.from("feedback_memories").select("id, text, active, created_at").order("created_at", { ascending: false });
+    return data ?? [];
+  });
+
+export const saveMemory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: id.optional(), text: z.string().trim().min(1).max(500).optional(), active: z.boolean().optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await ensureOwner(context.supabase, context.userId);
+    if (data.id) {
+      const patch: { text?: string; active?: boolean } = {};
+      if (data.text !== undefined) patch.text = data.text;
+      if (data.active !== undefined) patch.active = data.active;
+      await context.supabase.from("feedback_memories").update(patch).eq("id", data.id);
+    } else if (data.text) {
+      await context.supabase.from("feedback_memories").insert({ user_id: context.userId, text: data.text });
+    }
+    return { ok: true };
+  });
+
+export const deleteMemory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id }).parse(d))
+  .handler(async ({ data, context }) => {
+    await ensureOwner(context.supabase, context.userId);
+    await context.supabase.from("feedback_memories").delete().eq("id", data.id);
     return { ok: true };
   });

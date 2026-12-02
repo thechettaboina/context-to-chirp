@@ -49,6 +49,30 @@ export async function loadEngine(supabase: DB, userId: string): Promise<AiEngine
   return { provider, model, key };
 }
 
+/** The owner's active rewrite instructions, newest first. */
+export async function loadMemory(supabase: DB, userId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from("feedback_memories")
+    .select("text")
+    .eq("user_id", userId)
+    .eq("active", true)
+    .order("created_at", { ascending: false })
+    .limit(40);
+  return (data ?? []).map((r) => r.text);
+}
+
+/** Remembers a rewrite instruction, skipping exact repeats. */
+export async function rememberInstruction(supabase: DB, userId: string, text: string): Promise<void> {
+  const t = text.trim();
+  if (!t) return;
+  const { data } = await supabase.from("feedback_memories").select("id").eq("user_id", userId).ilike("text", t).limit(1);
+  if (data?.length) {
+    await supabase.from("feedback_memories").update({ active: true }).eq("id", data[0]!.id);
+    return;
+  }
+  await supabase.from("feedback_memories").insert({ user_id: userId, text: t });
+}
+
 export async function writePosts(
   opts: {
     category: GenCategory;
@@ -56,6 +80,7 @@ export async function writePosts(
     times: string[]; // IST time labels, one per post
     avoid?: string[];
     instruction?: string;
+    memory?: string[];
   },
   engine: AiEngine,
 ): Promise<string[]> {
@@ -66,7 +91,7 @@ Reference examples (use as inspiration, rephrase freshly, vary them, don't copy 
 ${category.prompts.map((p) => `- ${p}`).join("\n")}
 
 Today's context from the author (weave it in where it fits naturally, not in every post): ${context || "(none today)"}
-${opts.instruction ? `Extra instruction: ${opts.instruction}\n` : ""}${opts.avoid?.length ? `Do not repeat these existing posts:\n${opts.avoid.map((a) => `- ${a}`).join("\n")}\n` : ""}
+${opts.memory?.length ? `Standing feedback from the author (learned from past rewrites; always follow these, they show how the author talks and thinks):\n${opts.memory.map((m) => `- ${m}`).join("\n")}\n` : ""}${opts.instruction ? `Extra instruction: ${opts.instruction}\n` : ""}${opts.avoid?.length ? `Do not repeat these existing posts:\n${opts.avoid.map((a) => `- ${a}`).join("\n")}\n` : ""}
 Write exactly ${times.length} posts. Post i goes out at IST time times[i], so greetings must match that time of day.
 times: ${JSON.stringify(times)}`;
 

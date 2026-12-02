@@ -12,6 +12,7 @@ import { TodayPanel } from "./TodayPanel";
 import { ReferencesPanel } from "./ReferencesPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { EnginePanel } from "./EnginePanel";
+import { MemoryPanel } from "./MemoryPanel";
 
 type User = { name?: string | null; email?: string | null; image?: string | null };
 
@@ -66,10 +67,11 @@ export function Dashboard({ user }: { user: User }) {
           </div>
         )}
         <Tabs defaultValue="today">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap">
             <TabsTrigger value="today">Today's reel</TabsTrigger>
             <TabsTrigger value="references">Reference posts</TabsTrigger>
             <TabsTrigger value="history">History</TabsTrigger>
+            <TabsTrigger value="memory">Memory</TabsTrigger>
             <TabsTrigger value="engine">AI engine</TabsTrigger>
           </TabsList>
           <TabsContent value="today">
@@ -80,6 +82,9 @@ export function Dashboard({ user }: { user: User }) {
           </TabsContent>
           <TabsContent value="history">
             <HistoryPanel />
+          </TabsContent>
+          <TabsContent value="memory">
+            <MemoryPanel />
           </TabsContent>
           <TabsContent value="engine">
             <EnginePanel />

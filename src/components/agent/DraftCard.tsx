@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, Loader2, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Check, Copy, Loader2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,10 +43,19 @@ export function DraftCard({ draft, day }: { draft: Draft; day: string }) {
   });
   const regenM = useMutation({
     mutationFn: () => regen({ data: { id: draft.id, ...(instr.trim() ? { instruction: instr.trim() } : {}) } }),
-    onSuccess: () => { setInstr(""); setShowInstr(false); refresh(); },
+    onSuccess: () => { setInstr(""); setShowInstr(false); refresh(); qc.invalidateQueries({ queryKey: ["memory"] }); },
     onError: onErr,
   });
   const delM = useMutation({ mutationFn: () => del({ data: { id: draft.id } }), onSuccess: refresh, onError: onErr });
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied — paste it on X");
+    } catch {
+      toast.error("Couldn't copy. Select the text and copy it instead.");
+    }
+  };
 
   return (
     <article className="rounded-lg border border-border bg-card p-4" data-testid="draft-card">
@@ -54,6 +63,9 @@ export function DraftCard({ draft, day }: { draft: Draft; day: string }) {
         <span className="font-display text-xl tracking-wide text-primary">{istTimeLabel(draft.slot_at)}</span>
         <Badge variant="secondary">{draft.category_name}</Badge>
         <Badge variant="outline" className={statusStyle[draft.status] ?? ""}>{draft.status}</Badge>
+        <Button size="sm" variant="outline" className="ml-auto" onClick={copy} disabled={!text.trim()}>
+          <Copy /> Copy
+        </Button>
       </div>
       <Textarea
         className="mt-3"
@@ -69,7 +81,7 @@ export function DraftCard({ draft, day }: { draft: Draft; day: string }) {
       </div>
       {showInstr && !locked && (
         <div className="mt-2 flex gap-2">
-          <Input value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="Optional: what to change, e.g. add a Matrix reference, shorter" />
+          <Input value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="What to change — I'll remember it for future posts" />
           <Button size="sm" onClick={() => regenM.mutate()} disabled={regenM.isPending}>
             {regenM.isPending ? <Loader2 className="animate-spin" /> : null} Rewrite
           </Button>

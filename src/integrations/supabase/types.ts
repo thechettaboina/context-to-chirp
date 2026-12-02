@@ -190,6 +190,31 @@ export type Database = {
           },
         ]
       }
+      feedback_memories: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          text: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          text?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       reference_prompts: {
         Row: {
           category_id: string
