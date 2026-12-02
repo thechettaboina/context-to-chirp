@@ -21,6 +21,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           api_key: string
           provider: string
@@ -44,6 +45,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           key_hint?: string
@@ -69,6 +71,7 @@ export type Database = {
           paused_reason: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: boolean
@@ -92,6 +95,7 @@ export type Database = {
           sort: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           guidance?: string
@@ -117,6 +121,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           context?: string
           day: string
@@ -146,6 +151,7 @@ export type Database = {
           tweet_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           category_name?: string
@@ -192,6 +198,7 @@ export type Database = {
           text: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
